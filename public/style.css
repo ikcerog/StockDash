@@ -393,6 +393,7 @@ body.chart-open main { max-width: 1400px; }
 
 .workspace.chart-visible {
   grid-template-columns: minmax(280px, 1fr) minmax(360px, 2fr);
+  align-items: stretch;
 }
 
 /* Only stack on genuinely small screens — this used to trip at 900px,
