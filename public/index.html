@@ -150,8 +150,27 @@
 
     <section class="panel">
       <div class="panel-header">
+        <h2>Standing alerts</h2>
+      </div>
+      <p class="muted panel-blurb">
+        Everything currently configured to email you. Automatic defaults
+        (like RKT ±6.5% / ±10%) are tagged so you can tell them apart
+        from thresholds you set on a row. Edit a watchlist row to change
+        price / % thresholds; use the One-time alerts panel above for
+        single-shot ones.
+      </p>
+      <ul id="standing-alerts" class="standing-alerts">
+        <li class="muted">Loading…</li>
+      </ul>
+    </section>
+
+    <section class="panel">
+      <div class="panel-header">
         <h2>Notifications <span id="notif-waiting-badge" class="notif-count-badge" hidden></span></h2>
-        <button id="test-email-btn" class="btn btn-ghost">Send test email</button>
+        <div class="header-actions">
+          <button id="hide-sent-toggle" class="btn btn-ghost" aria-pressed="false">Hide sent</button>
+          <button id="test-email-btn" class="btn btn-ghost">Send test email</button>
+        </div>
       </div>
       <ul id="alert-log" class="alert-log">
         <li class="muted">Loading…</li>

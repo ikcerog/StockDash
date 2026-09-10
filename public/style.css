@@ -360,9 +360,10 @@ body.chart-open main { max-width: 1400px; }
   flex-wrap: wrap;
 }
 
-/* Notifications panel: single "Send test email" button floats right of the
-   title on desktop, stacks under the title on mobile like the other panels. */
-.panel-header:has(> #test-email-btn) {
+/* Notifications panel: header actions (Hide sent, Send test email) float
+   right of the title on desktop, stack under the title on mobile like the
+   other panels. */
+.panel-header:has(#test-email-btn) {
   flex-direction: row;
   align-items: center;
   justify-content: space-between;
@@ -402,7 +403,7 @@ body.chart-open main { max-width: 1400px; }
 @media (max-width: 640px) {
   .workspace.chart-visible { grid-template-columns: 1fr; }
 
-  .panel-header:has(> #test-email-btn) {
+  .panel-header:has(#test-email-btn) {
     flex-direction: column;
     align-items: flex-start;
   }
@@ -689,6 +690,61 @@ fieldset legend { font-size: 0.8rem; color: var(--muted); padding: 0 4px; }
 .faq-body p { margin: 0 0 12px; font-size: 0.9rem; }
 .faq-body h3 { margin: 0 0 4px; font-size: 0.9rem; }
 #faq-dialog { width: min(480px, 92vw); }
+
+.standing-alerts {
+  list-style: none;
+  padding: 0 18px 12px;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.standing-alerts-row {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 6px 0;
+  border-top: 1px solid var(--border);
+}
+
+.standing-alerts-row:first-child { border-top: none; }
+
+.standing-alerts-symbol {
+  min-width: 60px;
+  font-family: "Castoro Titling", Georgia, "Times New Roman", serif;
+  font-size: 0.95rem;
+}
+
+.standing-alerts-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.standing-chip {
+  font-size: 0.8rem;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.standing-chip-default {
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+
+.standing-chip-one-time {
+  border-color: color-mix(in srgb, var(--muted) 45%, transparent);
+  color: var(--muted);
+}
+
+.alert-log.hide-sent li:has(.notif-badge-sent) { display: none; }
 
 .chart-panel { display: flex; flex-direction: column; }
 .chart-panel[hidden] { display: none; }

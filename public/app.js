@@ -33,7 +33,7 @@ function smoothPath(points) {
   return d;
 }
 
-const APP_VERSION = "1.16.1";
+const APP_VERSION = "1.17.0";
 // Kept in sync with DEFAULT_PERCENT_THRESHOLDS + DEFAULT_ALERT_SYMBOLS in
 // src/lib/alerts.ts (also exposed at GET /api/alerts/defaults, which we
 // fetch below to overwrite these if the server changes them). Rendering
@@ -42,6 +42,14 @@ const APP_VERSION = "1.16.1";
 let DEFAULT_PERCENT_THRESHOLDS = [6.5, 10];
 let DEFAULT_ALERT_SYMBOLS = new Set(["RKT"]);
 const CHANGELOG = [
+  {
+    version: "1.17.0",
+    date: "2026-09-10",
+    notes: [
+      'New "Standing alerts" panel between One-time alerts and Notifications — an at-a-glance per-symbol summary of every threshold currently configured to email you (price high/low, ±% list, automatic defaults, pending one-times), independent of whether one has already fired today. Answers "am I signed up for X%?" without waiting for the next trading day.',
+      'Notifications panel now has a "Hide sent" toggle in its header to collapse the sent history and just show what\'s still waiting. Preference persists per browser.',
+    ],
+  },
   {
     version: "1.16.1",
     date: "2026-07-14",
@@ -703,6 +711,78 @@ async function loadDefaultThresholds() {
   }
 }
 
+// Per-symbol summary of everything currently configured to email the user:
+// price high/low, %-change thresholds (both user-set and the automatic
+// DEFAULT_PERCENT_THRESHOLDS applied to DEFAULT_ALERT_SYMBOLS), and pending
+// one-time alerts. Independent of alert_state (waiting vs already-fired-today),
+// so the answer to "what am I signed up for?" is always visible even when a
+// threshold has already fired for the day and is holding.
+async function renderStandingAlerts() {
+  const list = document.getElementById("standing-alerts");
+  if (!list) return;
+  let oneTime = [];
+  try {
+    oneTime = await api("/api/alerts/one-time");
+  } catch {
+    // Non-fatal — we'll render whatever we have from the watchlist rows.
+  }
+  const pendingOneTime = oneTime.filter((a) => a.triggered_at === null);
+
+  const bySymbol = new Map();
+  const ensure = (symbol) => {
+    if (!bySymbol.has(symbol)) bySymbol.set(symbol, []);
+    return bySymbol.get(symbol);
+  };
+  for (const row of rows) {
+    const chips = ensure(row.symbol);
+    if (row.price_high !== null) {
+      chips.push({ text: `≥ $${Number(row.price_high).toFixed(2)}`, kind: "user" });
+    }
+    if (row.price_low !== null) {
+      chips.push({ text: `≤ $${Number(row.price_low).toFixed(2)}`, kind: "user" });
+    }
+    const userThresholds = row.percent_change_threshold
+      ? row.percent_change_threshold.split(",").map((s) => Number(s.trim())).filter(Number.isFinite)
+      : [];
+    const userSet = new Set(userThresholds);
+    for (const n of userThresholds) chips.push({ text: `±${n}%`, kind: "user" });
+    if (DEFAULT_ALERT_SYMBOLS.has(row.symbol)) {
+      for (const n of DEFAULT_PERCENT_THRESHOLDS) {
+        if (userSet.has(n)) continue;
+        chips.push({ text: `±${n}% default`, kind: "default" });
+      }
+    }
+  }
+  for (const a of pendingOneTime) {
+    ensure(a.symbol).push({
+      text: `one-time ${a.direction === "above" ? "≥" : "≤"} $${Number(a.price).toFixed(2)}`,
+      kind: "one-time",
+    });
+  }
+
+  const symbolsWithChips = [...bySymbol.entries()]
+    .filter(([, chips]) => chips.length > 0)
+    .sort(([a], [b]) => a.localeCompare(b));
+
+  if (symbolsWithChips.length === 0) {
+    list.innerHTML = `<li class="muted">No standing alerts set. Edit a watchlist row to set price / % thresholds, or use "New one-time alert" above.</li>`;
+    return;
+  }
+
+  list.innerHTML = symbolsWithChips
+    .map(
+      ([symbol, chips]) => `
+        <li class="standing-alerts-row">
+          <strong class="standing-alerts-symbol">${symbol}</strong>
+          <span class="standing-alerts-chips">
+            ${chips.map((c) => `<span class="standing-chip standing-chip-${c.kind}">${c.text}</span>`).join("")}
+          </span>
+        </li>
+      `,
+    )
+    .join("");
+}
+
 async function renderAlertLog() {
   const list = document.getElementById("alert-log");
   const badge = document.getElementById("notif-waiting-badge");
@@ -791,7 +871,7 @@ async function renderOneTimeList() {
         const id = Number(e.target.closest("li").dataset.id);
         if (!confirm("Delete this one-time alert?")) return;
         await api(`/api/alerts/one-time/${id}`, { method: "DELETE" });
-        await Promise.all([renderOneTimeList(), renderAlertLog()]);
+        await Promise.all([renderOneTimeList(), renderAlertLog(), renderStandingAlerts()]);
       });
     });
   } catch (err) {
@@ -845,7 +925,7 @@ async function refreshAll() {
   // renderAlertLog reads the `rows` global that loadWatchlist populates, so it
   // must go after, not run concurrently with it.
   await loadWatchlist();
-  await Promise.all([renderAlertLog(), renderOneTimeList(), renderRates()]);
+  await Promise.all([renderAlertLog(), renderOneTimeList(), renderRates(), renderStandingAlerts()]);
 }
 
 function openDialog(row) {
@@ -1364,7 +1444,7 @@ oneTimeForm.addEventListener("submit", async (e) => {
   try {
     await api("/api/alerts/one-time", { method: "POST", body: JSON.stringify(body) });
     oneTimeDialog.close();
-    await Promise.all([renderOneTimeList(), renderAlertLog()]);
+    await Promise.all([renderOneTimeList(), renderAlertLog(), renderStandingAlerts()]);
   } catch (err) {
     alert(err.message);
   }
@@ -1373,7 +1453,37 @@ oneTimeForm.addEventListener("submit", async (e) => {
 // Server-side list can drift from the hardcoded seed if the constant is
 // updated without shipping a matching app.js; fetch once so the waiting
 // list stays truthful after that.
-loadDefaultThresholds().then(() => renderAlertLog().catch(() => {}));
+loadDefaultThresholds().then(() =>
+  Promise.all([renderAlertLog(), renderStandingAlerts()]).catch(() => {}),
+);
+
+// Hide-sent toggle on the Notifications panel: persisted per-browser so
+// the collapsed state survives reloads without needing a server round-trip.
+// CSS (.alert-log.hide-sent li:has(.notif-badge-sent) { display:none }) does
+// the hiding — this only manages the class + button pressed state.
+const HIDE_SENT_KEY = "notif-hide-sent";
+const hideSentBtn = document.getElementById("hide-sent-toggle");
+const alertLogEl = document.getElementById("alert-log");
+function applyHideSent(on) {
+  alertLogEl.classList.toggle("hide-sent", on);
+  hideSentBtn.setAttribute("aria-pressed", String(on));
+  hideSentBtn.textContent = on ? "Show sent" : "Hide sent";
+}
+try {
+  applyHideSent(localStorage.getItem(HIDE_SENT_KEY) === "1");
+} catch {
+  applyHideSent(false);
+}
+hideSentBtn.addEventListener("click", () => {
+  const next = hideSentBtn.getAttribute("aria-pressed") !== "true";
+  applyHideSent(next);
+  try {
+    localStorage.setItem(HIDE_SENT_KEY, next ? "1" : "0");
+  } catch {
+    // Ignore — private-window / storage-disabled browsers still get the
+    // toggle for the current session, just without persistence.
+  }
+});
 
 refreshAll();
 setInterval(refreshAll, 60_000);
