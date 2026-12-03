@@ -33,7 +33,7 @@ function smoothPath(points) {
   return d;
 }
 
-const APP_VERSION = "1.17.0";
+const APP_VERSION = "1.18.0";
 // Kept in sync with DEFAULT_PERCENT_THRESHOLDS + DEFAULT_ALERT_SYMBOLS in
 // src/lib/alerts.ts (also exposed at GET /api/alerts/defaults, which we
 // fetch below to overwrite these if the server changes them). Rendering
@@ -42,6 +42,13 @@ const APP_VERSION = "1.17.0";
 let DEFAULT_PERCENT_THRESHOLDS = [6.5, 10];
 let DEFAULT_ALERT_SYMBOLS = new Set(["RKT"]);
 const CHANGELOG = [
+  {
+    version: "1.18.0",
+    date: "2026-12-03",
+    notes: [
+      "Add-stock dialog now hints at Yahoo's ^ prefix for indexes (e.g. ^VIX, ^GSPC, ^DJI, ^IXIC) — these were always supported end-to-end, just undiscoverable from the UI.",
+    ],
+  },
   {
     version: "1.17.0",
     date: "2026-09-10",

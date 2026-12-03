@@ -623,6 +623,8 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.45); }
   font-size: 0.9rem;
 }
 
+#stock-form .field-hint { font-size: 0.75rem; }
+
 fieldset {
   border: 1px solid var(--border);
   border-radius: 8px;
